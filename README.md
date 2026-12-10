@@ -15,6 +15,7 @@ not counted.
   running. When you switch between the two, the time is handed over at the same
   instant, so nothing is counted twice and a day can never exceed 24 hours.
 - Lives in the system tray. The tray icon looks different when tracking.
+- Quit button in the sidebar (with confirmation) to close the app completely.
 - Black and yellow theme.
 - Your data is one JSON file you can back up or inspect.
 
@@ -43,8 +44,16 @@ The output is `build\windows\x64\runner\Release\tracker.exe`. Distribute the
 whole `Release` folder, not just the exe. In VS Code, run the
 "Build Windows exe (release)" task (Ctrl+Shift+B).
 
-If the build fails with `LNK1168` the app is still running (check the tray). If
-it fails with `C1041` a second build is running at the same time.
+If the build fails with `LNK1168` the app is still running. Quit it with the
+power button at the bottom of the sidebar (closing the window only hides it to
+the tray). If it fails with `C1041` a second build is running at the same time.
+
+### Taskbar icon shows the old icon
+
+Windows ties the taskbar icon to the Start Menu shortcut the app creates for
+notifications. If you changed the icon after first launch, quit the app, delete
+`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Tracker.lnk`, run
+`ie4uinit.exe -show`, and launch the app again. Unpin and re-pin it if needed.
 
 ## Data
 

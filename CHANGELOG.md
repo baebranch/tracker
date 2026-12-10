@@ -4,6 +4,19 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.0.1] - 2026-12-10
+
+### Added
+- Quit button at the bottom of the sidebar, with a confirmation dialog. It
+  fully closes the app instead of hiding it to the tray. The active activity is
+  paused first so it can be resumed next launch.
+
+### Fixed
+- The taskbar showed the default Flutter icon instead of the clock icon. The
+  Start Menu shortcut created for notifications cached the old icon; deleting
+  `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Tracker.lnk` lets the app
+  recreate it with the correct icon (see README).
+
 ## [1.0.0] - 2026-12-10
 
 Initial release.

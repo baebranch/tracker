@@ -143,6 +143,31 @@ class _ShellState extends State<Shell> with TrayListener, WindowListener {
     await windowManager.destroy();
   }
 
+  Future<void> _confirmQuit() async {
+    final active = s.current != null;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Quit Tracker?'),
+        content: Text(active
+            ? 'The current activity will be paused so you can resume it '
+                'next time. The app will close completely.'
+            : 'The app will close completely.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Quit'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) await _quit();
+  }
+
   @override
   void onTrayIconMouseDown() => _showWindow();
 
@@ -195,6 +220,20 @@ class _ShellState extends State<Shell> with TrayListener, WindowListener {
             selectedIndex: _index,
             onDestinationSelected: (i) => setState(() => _index = i),
             labelType: NavigationRailLabelType.all,
+            trailing: Expanded(
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: IconButton(
+                    tooltip: 'Quit',
+                    icon: const Icon(Icons.power_settings_new),
+                    color: const Color(0xFF9E9E9E),
+                    onPressed: _confirmQuit,
+                  ),
+                ),
+              ),
+            ),
             destinations: const [
               NavigationRailDestination(
                   icon: Icon(Icons.timer_outlined), label: Text('Timer')),

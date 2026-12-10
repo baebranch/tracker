@@ -1,0 +1,20 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build Windows exe (release)",
+      "type": "shell",
+      "command": "flutter build windows --release",
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "shared" },
+      "detail": "Output: build\\windows\\x64\\runner\\Release\\tracker.exe (ship the whole Release folder)"
+    },
+    {
+      "label": "Regenerate icons",
+      "type": "shell",
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File tool\\make_icons.ps1",
+      "problemMatcher": []
+    }
+  ]
+}

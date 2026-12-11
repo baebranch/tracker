@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'models.dart';
+import 'quit_log.dart';
 
 enum PomodoroPhase { work, shortBreak, longBreak }
 
@@ -18,6 +19,7 @@ class AppState extends ChangeNotifier {
     final s = AppState._();
     final dir = await getApplicationSupportDirectory();
     s.dataFile = File(p.join(dir.path, 'tracker_data.json'));
+    QuitLog.init(dir);
     await s._read();
     s._resetPomodoro();
     s._ticker = Timer.periodic(const Duration(seconds: 1), (_) => s._tick());
@@ -381,10 +383,14 @@ class AppState extends ChangeNotifier {
 
   /// Persist immediately, e.g. before quitting.
   Future<void> flush() async {
-    // Pause (not stop) so the activity can be resumed next launch.
-    pause();
+    // Stop the ticker first so nothing fires while the app is shutting down.
+    _ticker?.cancel();
+    _ticker = null;
+    QuitLog.log('flush: ticker cancelled');
+    stop(notify: false);
     _finishPomoEntry();
-    await _save();
+    QuitLog.log('flush: entries finalised (${entries.length} entries)');
+    await QuitLog.step('flush: save', _save);
   }
 
   @override

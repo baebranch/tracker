@@ -4,6 +4,24 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-12-11
+
+### Added
+- The description can be edited on the Timer page while an activity is running
+  or paused. Changes save as you type.
+- The tray tooltip now shows the state, description, project and live tracked
+  time.
+- `tracker_quit.log` in the data folder records quit timing for diagnostics.
+
+### Changed
+- Quitting now stops the active activity instead of pausing it.
+
+### Fixed
+- The tray context menu stayed open when clicking the desktop or taskbar.
+- Quitting crashed inside the Flutter engine in release builds, and Windows
+  Error Reporting then kept the app alive for several seconds. The process now
+  ends right after saving, skipping the engine teardown.
+
 ## [1.0.1] - 2026-12-10
 
 ### Added

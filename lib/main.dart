@@ -5,6 +5,7 @@ import 'package:window_manager/window_manager.dart';
 
 import 'app_state.dart';
 import 'models.dart';
+import 'quit_log.dart';
 import 'screens/history_screen.dart';
 import 'screens/pomodoro_screen.dart';
 import 'screens/projects_screen.dart';
@@ -22,6 +23,7 @@ Future<void> main() async {
   );
 
   final state = await AppState.load();
+  QuitLog.log('app started; data dir: ${state.dataFile.parent.path}');
 
   const options = WindowOptions(
     size: Size(960, 680),
@@ -99,12 +101,18 @@ class _ShellState extends State<Shell> with TrayListener, WindowListener {
     }
 
     final e = s.current;
-    final tip = switch (e?.status) {
-      EntryStatus.running =>
-        'Tracking: ${e!.description.isEmpty ? '(no description)' : e.description}',
-      EntryStatus.paused => 'Paused',
-      _ => 'Not tracking',
-    };
+    String tip;
+    if (e == null) {
+      tip = 'Not tracking';
+    } else {
+      var desc = e.description.isEmpty ? '(no description)' : e.description;
+      // Windows tooltips are limited to 127 characters in total.
+      if (desc.length > 50) desc = '${desc.substring(0, 49)}…';
+      var project = s.projectById(e.projectId)?.name ?? 'No project';
+      if (project.length > 30) project = '${project.substring(0, 29)}…';
+      final state = e.status == EntryStatus.running ? 'Tracking' : 'Paused';
+      tip = '$state: $desc\n$project\n${formatDuration(e.total)}';
+    }
     if (tip != _trayTip) {
       _trayTip = tip;
       await trayManager.setToolTip(tip);
@@ -136,11 +144,29 @@ class _ShellState extends State<Shell> with TrayListener, WindowListener {
     await windowManager.focus();
   }
 
-  Future<void> _quit() async {
-    await s.flush();
-    await trayManager.destroy();
-    await windowManager.setPreventClose(false);
-    await windowManager.destroy();
+  bool _quitting = false;
+
+  Future<void> _quit({String source = 'unknown'}) async {
+    if (_quitting) {
+      QuitLog.log('quit requested again from $source (ignored)');
+      return;
+    }
+    _quitting = true;
+    QuitLog.begin(source);
+    // Detach first: otherwise state changes during shutdown trigger tray
+    // updates that race with (and crash after) the native tray teardown.
+    s.removeListener(_syncTray);
+    trayManager.removeListener(this);
+    QuitLog.log('listeners detached');
+    await QuitLog.step('state flush', s.flush);
+    await QuitLog.step('trayManager.destroy', trayManager.destroy);
+    await QuitLog.step(
+        'windowManager.setPreventClose(false)',
+        () => windowManager.setPreventClose(false));
+    // After this call the process should exit; if "returned" is logged the
+    // call came back but the process was still alive.
+    await QuitLog.step('windowManager.destroy', windowManager.destroy);
+    QuitLog.log('windowManager.destroy returned; process still alive');
   }
 
   Future<void> _confirmQuit() async {
@@ -150,8 +176,8 @@ class _ShellState extends State<Shell> with TrayListener, WindowListener {
       builder: (ctx) => AlertDialog(
         title: const Text('Quit Tracker?'),
         content: Text(active
-            ? 'The current activity will be paused so you can resume it '
-                'next time. The app will close completely.'
+            ? 'The current activity will be stopped. '
+                'The app will close completely.'
             : 'The app will close completely.'),
         actions: [
           TextButton(
@@ -165,14 +191,17 @@ class _ShellState extends State<Shell> with TrayListener, WindowListener {
         ],
       ),
     );
-    if (ok == true) await _quit();
+    if (ok == true) await _quit(source: 'window quit button');
   }
 
   @override
   void onTrayIconMouseDown() => _showWindow();
 
   @override
-  void onTrayIconRightMouseDown() => trayManager.popUpContextMenu();
+  void onTrayIconRightMouseDown() =>
+      // Without bringing the app to the foreground, Windows never gets the
+      // "click away" event and the menu stays open.
+      trayManager.popUpContextMenu(bringAppToFront: true);
 
   @override
   void onTrayMenuItemClick(MenuItem item) {
@@ -189,7 +218,7 @@ class _ShellState extends State<Shell> with TrayListener, WindowListener {
       case 'stop':
         s.stop();
       case 'quit':
-        _quit();
+        _quit(source: 'tray menu');
     }
   }
 
@@ -198,7 +227,7 @@ class _ShellState extends State<Shell> with TrayListener, WindowListener {
     if (s.settings.closeToTray) {
       await windowManager.hide();
     } else {
-      await _quit();
+      await _quit(source: 'window close (closeToTray off)');
     }
   }
 

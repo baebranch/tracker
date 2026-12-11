@@ -114,10 +114,10 @@ class _TimerScreenState extends State<TimerScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        Text(
-          e.description.isEmpty ? '(no description)' : e.description,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.titleLarge,
+        _DescriptionEditor(
+          key: ValueKey(e.id),
+          entry: e,
+          onCommit: (text) => s.updateEntry(e, description: text),
         ),
         const SizedBox(height: 8),
         Center(
@@ -148,6 +148,48 @@ class _TimerScreenState extends State<TimerScreen> {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// Inline editable description for the running/paused entry.
+/// Saves on every change (so the tray stays in sync) and keeps the cursor
+/// stable because the controller is never overwritten while typing.
+class _DescriptionEditor extends StatefulWidget {
+  const _DescriptionEditor({
+    super.key,
+    required this.entry,
+    required this.onCommit,
+  });
+  final Entry entry;
+  final void Function(String text) onCommit;
+
+  @override
+  State<_DescriptionEditor> createState() => _DescriptionEditorState();
+}
+
+class _DescriptionEditorState extends State<_DescriptionEditor> {
+  late final TextEditingController _controller =
+      TextEditingController(text: widget.entry.description);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: _controller,
+      textAlign: TextAlign.center,
+      style: Theme.of(context).textTheme.titleLarge,
+      decoration: const InputDecoration(
+        hintText: '(no description)',
+        prefixIcon: Icon(Icons.edit_outlined, size: 18),
+      ),
+      onChanged: widget.onCommit,
+      onSubmitted: widget.onCommit,
     );
   }
 }

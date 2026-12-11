@@ -60,8 +60,11 @@ notifications. If you changed the icon after first launch, quit the app, delete
 Everything is saved to `tracker_data.json` in the app support folder, usually
 `%APPDATA%\com.brian\tracker`. The exact path is shown on the Settings screen.
 Writes are atomic, and a file that can't be read is kept as `.corrupt` instead
-of being overwritten. Quitting from the tray pauses the active activity so you
-can resume it next launch.
+of being overwritten. Quitting (from the tray or the sidebar) stops the active
+activity. If the app is killed or crashes while tracking, the activity is
+paused at the last save on the next launch.
+
+Quit diagnostics are appended to `tracker_quit.log` in the same folder.
 
 ## Icons
 

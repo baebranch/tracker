@@ -4,6 +4,30 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-12
+
+### Added
+- The pomodoro has description and project fields. They are shared with the
+  regular timer: editing either one updates the other, and the running timer or
+  pomodoro entry.
+- The tray shows the pomodoro too: the icon is active while it runs, the
+  tooltip shows the phase and time left (alone or below the regular timer), and
+  the menu can start, pause, resume and reset it.
+
+### Changed
+- The pomodoro moved from the sidebar into the Timer page, with a
+  Timer / Pomodoro toggle at the top.
+- Description and project now sit on a single line in every timer view, and
+  the project picker matches the height of the description field.
+- The description is kept after stopping, so the next timer or pomodoro
+  starts with it.
+- Windows 11 style: the sidebar uses rectangular items with an accent
+  indicator bar on the selected item, and buttons have smaller corner radii.
+
+### Fixed
+- When a pomodoro phase ended, the display stayed at 00:01 instead of resetting
+  to the next phase.
+
 ## [1.1.0] - 2026-12-11
 
 ### Added

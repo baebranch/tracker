@@ -146,6 +146,14 @@ class Settings {
   }
 }
 
+/// Countdown as mm:ss, rounding up so it only shows 00:00 when done.
+String formatCountdown(Duration d) {
+  final total = d.inSeconds < 0 ? 0 : (d.inMilliseconds + 999) ~/ 1000;
+  final m = (total ~/ 60).toString().padLeft(2, '0');
+  final s = (total % 60).toString().padLeft(2, '0');
+  return '$m:$s';
+}
+
 String formatDuration(Duration d) {
   final h = d.inHours;
   final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');

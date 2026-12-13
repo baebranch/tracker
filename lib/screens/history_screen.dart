@@ -191,7 +191,7 @@ class _EntryTile extends StatelessWidget {
                   icon: const Icon(Icons.play_arrow, color: kYellow),
                   onPressed: active
                       ? null
-                      : () => state.start(entry.description,
+                      : () => state.start(description: entry.description,
                           projectId: entry.projectId),
                 ),
               IconButton(

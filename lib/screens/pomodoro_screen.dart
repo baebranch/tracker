@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../models.dart';
 import '../theme.dart';
+import '../widgets.dart';
 
-class PomodoroScreen extends StatelessWidget {
-  const PomodoroScreen({super.key, required this.state});
+/// Pomodoro content, shown inside the main timer screen.
+class PomodoroView extends StatelessWidget {
+  const PomodoroView({super.key, required this.state});
   final AppState state;
 
   String _label(PomodoroPhase p) => switch (p) {
@@ -12,13 +15,6 @@ class PomodoroScreen extends StatelessWidget {
         PomodoroPhase.shortBreak => 'SHORT BREAK',
         PomodoroPhase.longBreak => 'LONG BREAK',
       };
-
-  String _mmss(Duration d) {
-    final total = d.inSeconds < 0 ? 0 : (d.inMilliseconds + 999) ~/ 1000;
-    final m = (total ~/ 60).toString().padLeft(2, '0');
-    final s = (total % 60).toString().padLeft(2, '0');
-    return '$m:$s';
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -31,19 +27,21 @@ class PomodoroScreen extends StatelessWidget {
             : 1 - (state.pomoRemaining.inMilliseconds / total).clamp(0.0, 1.0);
         final isWork = state.pomoPhase == PomodoroPhase.work;
         final color = isWork ? kYellow : const Color(0xFF30D158);
-        return Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(_label(state.pomoPhase),
-                  style: TextStyle(
-                      color: color,
-                      letterSpacing: 4,
-                      fontWeight: FontWeight.w700)),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: 280,
-                height: 280,
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(_label(state.pomoPhase),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    color: color,
+                    letterSpacing: 4,
+                    fontWeight: FontWeight.w700)),
+            const SizedBox(height: 16),
+            Center(
+              child: SizedBox(
+                width: 240,
+                height: 240,
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
@@ -56,9 +54,9 @@ class PomodoroScreen extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      _mmss(state.pomoRemaining),
+                      formatCountdown(state.pomoRemaining),
                       style: const TextStyle(
-                        fontSize: 64,
+                        fontSize: 56,
                         fontWeight: FontWeight.w300,
                         fontFeatures: [FontFeature.tabularFigures()],
                       ),
@@ -66,38 +64,40 @@ class PomodoroScreen extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 24),
-              Text('Sessions completed: ${state.pomoCompleted}',
-                  style: const TextStyle(color: Colors.grey)),
-              const SizedBox(height: 24),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    tooltip: 'Reset',
-                    onPressed: state.pomoReset,
-                    icon: const Icon(Icons.restart_alt),
-                  ),
-                  const SizedBox(width: 12),
-                  FilledButton.icon(
-                    onPressed:
-                        state.pomoRunning ? state.pomoPause : state.pomoStart,
-                    icon: Icon(
-                        state.pomoRunning ? Icons.pause : Icons.play_arrow),
-                    label: Text(state.pomoRunning ? 'Pause' : 'Start'),
-                    style: FilledButton.styleFrom(
-                        minimumSize: const Size(140, 52)),
-                  ),
-                  const SizedBox(width: 12),
-                  IconButton(
-                    tooltip: 'Skip to next phase',
-                    onPressed: state.pomoSkip,
-                    icon: const Icon(Icons.skip_next),
-                  ),
-                ],
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 16),
+            DraftFieldsRow(state: state),
+            const SizedBox(height: 12),
+            Text('Sessions completed: ${state.pomoCompleted}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.grey)),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconButton(
+                  tooltip: 'Reset',
+                  onPressed: state.pomoReset,
+                  icon: const Icon(Icons.restart_alt),
+                ),
+                const SizedBox(width: 12),
+                FilledButton.icon(
+                  onPressed:
+                      state.pomoRunning ? state.pomoPause : state.pomoStart,
+                  icon: Icon(state.pomoRunning ? Icons.pause : Icons.play_arrow),
+                  label: Text(state.pomoRunning ? 'Pause' : 'Start'),
+                  style:
+                      FilledButton.styleFrom(minimumSize: const Size(140, 52)),
+                ),
+                const SizedBox(width: 12),
+                IconButton(
+                  tooltip: 'Skip to next phase',
+                  onPressed: state.pomoSkip,
+                  icon: const Icon(Icons.skip_next),
+                ),
+              ],
+            ),
+          ],
         );
       },
     );

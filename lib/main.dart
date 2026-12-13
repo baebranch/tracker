@@ -7,7 +7,7 @@ import 'app_state.dart';
 import 'models.dart';
 import 'quit_log.dart';
 import 'screens/history_screen.dart';
-import 'screens/pomodoro_screen.dart';
+import 'widgets.dart';
 import 'screens/projects_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/timer_screen.dart';
@@ -91,8 +91,18 @@ class _ShellState extends State<Shell> with TrayListener, WindowListener {
 
   // ---- Tray ---------------------------------------------------------------
 
+  static String _clip(String text, int max) =>
+      text.length > max ? '${text.substring(0, max - 1)}…' : text;
+
+  String _pomoPhaseLabel() => switch (s.pomoPhase) {
+        PomodoroPhase.work => 'Pomodoro focus',
+        PomodoroPhase.shortBreak => 'Short break',
+        PomodoroPhase.longBreak => 'Long break',
+      };
+
   Future<void> _syncTray() async {
-    final running = s.isRunning;
+    // The icon shows "active" while either the timer or the pomodoro runs.
+    final running = s.isRunning || s.pomoRunning;
     if (running != _trayRunning) {
       _trayRunning = running;
       await trayManager.setIcon(
@@ -101,24 +111,37 @@ class _ShellState extends State<Shell> with TrayListener, WindowListener {
     }
 
     final e = s.current;
-    String tip;
-    if (e == null) {
-      tip = 'Not tracking';
-    } else {
-      var desc = e.description.isEmpty ? '(no description)' : e.description;
-      // Windows tooltips are limited to 127 characters in total.
-      if (desc.length > 50) desc = '${desc.substring(0, 49)}…';
-      var project = s.projectById(e.projectId)?.name ?? 'No project';
-      if (project.length > 30) project = '${project.substring(0, 29)}…';
+    final pomo = s.pomoActive;
+    final lines = <String>[];
+    if (e != null) {
       final state = e.status == EntryStatus.running ? 'Tracking' : 'Paused';
-      tip = '$state: $desc\n$project\n${formatDuration(e.total)}';
+      lines
+        ..add('$state: ${_clip(e.description.isEmpty ? '(no description)' : e.description, 50)}')
+        ..add(_clip(s.projectById(e.projectId)?.name ?? 'No project', 30))
+        ..add(formatDuration(e.total));
     }
+    if (pomo) {
+      final left = '${formatCountdown(s.pomoRemaining)} left';
+      final pomoState = s.pomoRunning ? '' : ' (paused)';
+      if (e == null) {
+        // Pomodoro alone: show what its focus time is recorded as.
+        final desc = s.draftDescription.trim();
+        lines
+          ..add('${_pomoPhaseLabel()}$pomoState: $left')
+          ..add(_clip(desc.isEmpty ? '(no description)' : desc, 50))
+          ..add(_clip(s.projectById(s.draftProjectId)?.name ?? 'No project', 30));
+      } else {
+        lines.add('${_pomoPhaseLabel()}$pomoState: $left');
+      }
+    }
+    // Windows tooltips are limited to 127 characters in total.
+    final tip = lines.isEmpty ? 'Not tracking' : _clip(lines.join('\n'), 127);
     if (tip != _trayTip) {
       _trayTip = tip;
       await trayManager.setToolTip(tip);
     }
 
-    final menuKey = '${e?.status.name}';
+    final menuKey = '${e?.status.name}|${s.pomoRunning}|$pomo';
     if (menuKey != _trayMenuKey) {
       _trayMenuKey = menuKey;
       await trayManager.setContextMenu(Menu(items: [
@@ -133,6 +156,14 @@ class _ShellState extends State<Shell> with TrayListener, WindowListener {
             MenuItem(key: 'resume', label: 'Resume'),
           MenuItem(key: 'stop', label: 'Stop'),
         ],
+        MenuItem.separator(),
+        if (s.pomoRunning)
+          MenuItem(key: 'pomoPause', label: 'Pause pomodoro')
+        else
+          MenuItem(
+              key: 'pomoStart',
+              label: pomo ? 'Resume pomodoro' : 'Start pomodoro'),
+        if (pomo) MenuItem(key: 'pomoReset', label: 'Reset pomodoro'),
         MenuItem.separator(),
         MenuItem(key: 'quit', label: 'Quit'),
       ]));
@@ -209,7 +240,7 @@ class _ShellState extends State<Shell> with TrayListener, WindowListener {
       case 'show':
         _showWindow();
       case 'start':
-        s.start('');
+        s.start();
         _showWindow();
       case 'pause':
         s.pause();
@@ -217,6 +248,12 @@ class _ShellState extends State<Shell> with TrayListener, WindowListener {
         s.resume();
       case 'stop':
         s.stop();
+      case 'pomoStart':
+        s.pomoStart();
+      case 'pomoPause':
+        s.pomoPause();
+      case 'pomoReset':
+        s.pomoReset();
       case 'quit':
         _quit(source: 'tray menu');
     }
@@ -239,43 +276,39 @@ class _ShellState extends State<Shell> with TrayListener, WindowListener {
       TimerScreen(state: s),
       HistoryScreen(state: s),
       ProjectsScreen(state: s),
-      PomodoroScreen(state: s),
       SettingsScreen(state: s),
+    ];
+    const items = [
+      (Icons.timer_outlined, 'Timer'),
+      (Icons.history, 'History'),
+      (Icons.folder_outlined, 'Projects'),
+      (Icons.settings_outlined, 'Settings'),
     ];
     return Scaffold(
       body: Row(
         children: [
-          NavigationRail(
-            selectedIndex: _index,
-            onDestinationSelected: (i) => setState(() => _index = i),
-            labelType: NavigationRailLabelType.all,
-            trailing: Expanded(
-              child: Align(
-                alignment: Alignment.bottomCenter,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: IconButton(
-                    tooltip: 'Quit',
-                    icon: const Icon(Icons.power_settings_new),
-                    color: const Color(0xFF9E9E9E),
-                    onPressed: _confirmQuit,
+          Container(
+            width: 190,
+            padding: const EdgeInsets.fromLTRB(6, 12, 6, 12),
+            color: kBlack,
+            child: Column(
+              children: [
+                for (var i = 0; i < items.length; i++)
+                  NavItem(
+                    icon: items[i].$1,
+                    label: items[i].$2,
+                    selected: _index == i,
+                    onTap: () => setState(() => _index = i),
                   ),
+                const Spacer(),
+                NavItem(
+                  icon: Icons.power_settings_new,
+                  label: 'Quit',
+                  selected: false,
+                  onTap: _confirmQuit,
                 ),
-              ),
+              ],
             ),
-            destinations: const [
-              NavigationRailDestination(
-                  icon: Icon(Icons.timer_outlined), label: Text('Timer')),
-              NavigationRailDestination(
-                  icon: Icon(Icons.history), label: Text('History')),
-              NavigationRailDestination(
-                  icon: Icon(Icons.folder_outlined), label: Text('Projects')),
-              NavigationRailDestination(
-                  icon: Icon(Icons.local_fire_department_outlined),
-                  label: Text('Pomodoro')),
-              NavigationRailDestination(
-                  icon: Icon(Icons.settings_outlined), label: Text('Settings')),
-            ],
           ),
           Expanded(child: IndexedStack(index: _index, children: pages)),
         ],

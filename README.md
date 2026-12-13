@@ -10,11 +10,14 @@ not counted.
 - Pause and resume without losing or inflating time.
 - History grouped by day with daily totals.
 - Projects with colors, archiving and totals.
-- Pomodoro timer with a native Windows notification when a phase ends.
+- Pomodoro timer on the Timer page (Timer / Pomodoro toggle) with a native
+  Windows notification when a phase ends. It shares the description and
+  project with the regular timer.
 - Pomodoro focus time is tracked too, but only when the main tracker is not
   running. When you switch between the two, the time is handed over at the same
   instant, so nothing is counted twice and a day can never exceed 24 hours.
-- Lives in the system tray. The tray icon looks different when tracking.
+- Lives in the system tray. The tray icon looks different while the timer or
+  pomodoro runs, the tooltip shows both, and the tray menu controls both.
 - Quit button in the sidebar (with confirmation) to close the app completely.
 - Black and yellow theme.
 - Your data is one JSON file you can back up or inspect.
@@ -86,7 +89,7 @@ lib/
   models.dart      Project, Segment, Entry, Settings
   theme.dart       Black and yellow theme
   widgets.dart     Shared widgets
-  screens/         Timer, History, Projects, Pomodoro, Settings
+  screens/         Timer (incl. Pomodoro view), History, Projects, Settings
 ```
 
 ## License

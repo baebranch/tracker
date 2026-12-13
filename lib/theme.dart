@@ -59,16 +59,42 @@ ThemeData buildTheme() {
       style: FilledButton.styleFrom(
         backgroundColor: kYellow,
         foregroundColor: kBlack,
-        textStyle: const TextStyle(fontWeight: FontWeight.w700),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+        textStyle: const TextStyle(fontWeight: FontWeight.w600),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(foregroundColor: kYellow),
+      style: TextButton.styleFrom(
+        foregroundColor: kYellow,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+      ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        foregroundColor: kYellow,
-        side: const BorderSide(color: kYellow),
+        foregroundColor: Colors.white,
+        side: const BorderSide(color: Color(0xFF3A3A3A)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+      ),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+      ),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(4))),
+        side: const WidgetStatePropertyAll(
+            BorderSide(color: Color(0xFF3A3A3A))),
+        backgroundColor: WidgetStateProperty.resolveWith((s) =>
+            s.contains(WidgetState.selected)
+                ? const Color(0xFF2A2A2A)
+                : Colors.transparent),
+        foregroundColor: WidgetStateProperty.resolveWith((s) =>
+            s.contains(WidgetState.selected)
+                ? Colors.white
+                : const Color(0xFFBDBDBD)),
       ),
     ),
     navigationRailTheme: const NavigationRailThemeData(

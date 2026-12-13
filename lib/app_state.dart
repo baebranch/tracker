@@ -21,6 +21,12 @@ class AppState extends ChangeNotifier {
     s.dataFile = File(p.join(dir.path, 'tracker_data.json'));
     QuitLog.init(dir);
     await s._read();
+    // Seed the shared description/project from an activity left paused.
+    final cur = s.current;
+    if (cur != null) {
+      s.draftDescription = cur.description;
+      s.draftProjectId = cur.projectId;
+    }
     s._resetPomodoro();
     s._ticker = Timer.periodic(const Duration(seconds: 1), (_) => s._tick());
     return s;
@@ -61,19 +67,54 @@ class AppState extends ChangeNotifier {
   ///
   /// All main-tracker transitions use a single timestamp that is shared with
   /// the pomodoro hand-over (see [_syncPomoTracking]), so the two never overlap.
-  void start(String description, {String? projectId}) {
+  ///
+  /// With no arguments the shared draft (description/project) is used. When
+  /// [description] is given, it replaces the draft first.
+  void start({String? description, String? projectId}) {
     final now = DateTime.now();
+    if (description != null) {
+      draftDescription = description;
+      draftProjectId = projectId;
+    }
     stop(notify: false, at: now);
     entries.insert(
       0,
       Entry(
         id: newId(),
-        description: description.trim(),
-        projectId: projectId,
+        description: draftDescription.trim(),
+        projectId: draftProjectId,
         segments: [Segment(now)],
       ),
     );
     _changed(at: now);
+  }
+
+  // ---- Shared description / project --------------------------------------
+  //
+  // The regular timer and the pomodoro share one description + project. It
+  // is the "draft" used by whichever starts next, and editing it also edits
+  // the running timer entry and the running pomodoro entry.
+
+  String draftDescription = '';
+  String? draftProjectId;
+
+  void setDraft({String? description, String? projectId, bool clearProject = false}) {
+    if (description != null) draftDescription = description;
+    if (clearProject) {
+      draftProjectId = null;
+    } else if (projectId != null) {
+      draftProjectId = projectId;
+    }
+    for (final e in [current, _pomoEntry]) {
+      if (e == null) continue;
+      if (description != null) e.description = description.trim();
+      if (clearProject) {
+        e.projectId = null;
+      } else if (projectId != null) {
+        e.projectId = projectId;
+      }
+    }
+    _changed();
   }
 
   void pause() {
@@ -106,6 +147,13 @@ class AppState extends ChangeNotifier {
   }
 
   void updateEntry(Entry e, {String? description, String? projectId, bool clearProject = false}) {
+    if (e == current || e == _pomoEntry) {
+      setDraft(
+          description: description,
+          projectId: projectId,
+          clearProject: clearProject);
+      return;
+    }
     if (description != null) e.description = description.trim();
     if (clearProject) {
       e.projectId = null;
@@ -166,6 +214,9 @@ class AppState extends ChangeNotifier {
   DateTime? _pomoEndsAt;
 
   bool get pomoRunning => _pomoRunning;
+
+  /// True while a phase is counting down or paused part-way through.
+  bool get pomoActive => _pomoRunning || pomoRemaining < pomoPhaseLength;
 
   Duration get pomoPhaseLength => switch (pomoPhase) {
         PomodoroPhase.work => Duration(minutes: settings.workMinutes),
@@ -235,7 +286,10 @@ class AppState extends ChangeNotifier {
       if (e == null) {
         final created = Entry(
           id: newId(),
-          description: 'Pomodoro focus',
+          description: draftDescription.trim().isEmpty
+              ? 'Pomodoro focus'
+              : draftDescription.trim(),
+          projectId: draftProjectId,
           kind: EntryKind.pomodoro,
           segments: [Segment(now)],
         );
@@ -313,10 +367,13 @@ class AppState extends ChangeNotifier {
 
   void _tick() {
     _ticks++;
+    final pomoWasRunning = _pomoRunning;
     _pomoTick();
     // Heartbeat so a crash doesn't over-count a running activity.
     if (isRunning && _ticks % 30 == 0) _save();
-    if (isRunning || _pomoRunning) notifyListeners();
+    // Also notify when a phase just ended (the pomodoro stopped running during
+    // this tick), otherwise the UI would keep showing the last second.
+    if (isRunning || _pomoRunning || pomoWasRunning) notifyListeners();
   }
 
   void _changed({DateTime? at}) {

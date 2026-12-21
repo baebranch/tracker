@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app_state.dart';
+import '../mcp_server.dart';
 import '../theme.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -11,7 +12,7 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: state,
+      listenable: Listenable.merge([state, state.mcp]),
       builder: (context, _) {
         final s = state.settings;
         return LayoutBuilder(builder: (context, box) {
@@ -80,6 +81,18 @@ class SettingsScreen extends StatelessWidget {
                       state.updateSettings((x) => x.closeToTray = v),
                 ),
                 const SizedBox(height: 16),
+                const _Section('MCP server'),
+                SwitchListTile(
+                  title: const Text('Enable MCP server'),
+                  subtitle: const Text(
+                      'Lets AI tools on this computer read and control the '
+                      'tracker. Loopback only, no authentication.'),
+                  value: s.mcpEnabled,
+                  onChanged: (v) =>
+                      state.updateSettings((x) => x.mcpEnabled = v),
+                ),
+                _McpStatusTile(state: state),
+                const SizedBox(height: 16),
                 const _Section('Data'),
                 ListTile(
                   title: const Text('Data file'),
@@ -94,6 +107,43 @@ class SettingsScreen extends StatelessWidget {
               ],
           );
         });
+      },
+    );
+  }
+}
+
+class _McpStatusTile extends StatelessWidget {
+  const _McpStatusTile({required this.state});
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final mcp = state.mcp;
+    final (icon, color, text) = switch (mcp.status) {
+      McpStatus.running => (Icons.circle, kYellow, 'Running at ${McpServer.url}'),
+      McpStatus.failed => (
+          Icons.error_outline,
+          Theme.of(context).colorScheme.error,
+          mcp.error ?? 'Failed to start.'
+        ),
+      McpStatus.stopped => (Icons.circle_outlined, Colors.white54, 'Stopped'),
+    };
+    return ListTile(
+      leading: Icon(icon, color: color, size: 16),
+      title: SelectableText(text),
+      trailing: switch (mcp.status) {
+        McpStatus.running => IconButton(
+            tooltip: 'Copy URL',
+            icon: const Icon(Icons.copy),
+            onPressed: () =>
+                Clipboard.setData(const ClipboardData(text: McpServer.url)),
+          ),
+        McpStatus.failed => IconButton(
+            tooltip: 'Retry',
+            icon: const Icon(Icons.refresh),
+            onPressed: mcp.sync,
+          ),
+        McpStatus.stopped => null,
       },
     );
   }

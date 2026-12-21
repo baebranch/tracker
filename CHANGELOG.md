@@ -4,6 +4,21 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] - 2026-12-21
+
+### Added
+- Built-in MCP (Model Context Protocol) server at
+  `http://127.0.0.1:39217/mcp`, so AI tools on the same computer can read and
+  control the tracker. Tools: `get_status`, `start_timer`, `pause_timer`,
+  `resume_timer`, `stop_timer`, `set_description`, `list_projects`,
+  `create_project`, `list_entries` and `pomodoro`.
+- It listens on loopback only and has no authentication. Requests with a
+  non-loopback `Host` or `Origin` header are rejected, so web pages can't use
+  it.
+- Settings has an "MCP server" section with an on/off switch (on by default)
+  and the server status. If the port is in use, it shows the error and a Retry
+  button.
+
 ## [1.2.0] - 2026-12-12
 
 ### Added

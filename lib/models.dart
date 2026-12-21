@@ -112,6 +112,7 @@ class Settings {
     this.autoStartNext = false,
     this.closeToTray = true,
     this.notifications = true,
+    this.mcpEnabled = true,
   });
 
   int workMinutes;
@@ -121,6 +122,7 @@ class Settings {
   bool autoStartNext;
   bool closeToTray;
   bool notifications;
+  bool mcpEnabled;
 
   Map<String, dynamic> toJson() => {
         'workMinutes': workMinutes,
@@ -130,6 +132,7 @@ class Settings {
         'autoStartNext': autoStartNext,
         'closeToTray': closeToTray,
         'notifications': notifications,
+        'mcpEnabled': mcpEnabled,
       };
 
   factory Settings.fromJson(Map<String, dynamic> j) {
@@ -142,6 +145,7 @@ class Settings {
       autoStartNext: j['autoStartNext'] as bool? ?? d.autoStartNext,
       closeToTray: j['closeToTray'] as bool? ?? d.closeToTray,
       notifications: j['notifications'] as bool? ?? d.notifications,
+      mcpEnabled: j['mcpEnabled'] as bool? ?? d.mcpEnabled,
     );
   }
 }

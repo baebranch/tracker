@@ -7,6 +7,7 @@ import 'package:local_notifier/local_notifier.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'mcp_server.dart';
 import 'models.dart';
 import 'quit_log.dart';
 
@@ -29,10 +30,14 @@ class AppState extends ChangeNotifier {
     }
     s._resetPomodoro();
     s._ticker = Timer.periodic(const Duration(seconds: 1), (_) => s._tick());
+    await s.mcp.sync();
     return s;
   }
 
   late final File dataFile;
+
+  /// Loopback MCP server; runs while `settings.mcpEnabled` is on.
+  late final McpServer mcp = McpServer(this);
   Timer? _ticker;
   int _ticks = 0;
 
@@ -200,8 +205,10 @@ class AppState extends ChangeNotifier {
 
   void updateSettings(void Function(Settings s) edit) {
     final wasIdle = !_pomoRunning;
+    final mcpWas = settings.mcpEnabled;
     edit(settings);
     if (wasIdle) _resetPomodoro();
+    if (settings.mcpEnabled != mcpWas) unawaited(mcp.sync());
     _changed();
   }
 

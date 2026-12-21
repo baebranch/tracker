@@ -4,6 +4,16 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.3.1] - 2026-12-21
+
+### Added
+- Up/Down arrows in the description field open a list of recently used
+  description/project pairs (filtered by what you have typed). Up/Down moves
+  the highlight, Enter on an option picks it, Escape closes the list. On the
+  idle Timer page, picking an option starts the timer with that pair right
+  away. In the running timer and the Pomodoro page, it sets the shared
+  description and project.
+
 ## [1.3.0] - 2026-12-21
 
 ### Added

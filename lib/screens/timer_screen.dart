@@ -77,6 +77,7 @@ class _TimerScreenState extends State<TimerScreen> {
           state: s,
           autofocus: true,
           onSubmitted: s.start,
+          pickStarts: true,
           trailing: [
             FilledButton.icon(
               onPressed: s.start,

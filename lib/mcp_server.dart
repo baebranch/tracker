@@ -272,7 +272,7 @@ class McpServer extends ChangeNotifier {
         'tools': {'listChanged': false},
       },
       // Keep in sync with the version in pubspec.yaml.
-      'serverInfo': {'name': 'tracker', 'version': '1.3.0'},
+      'serverInfo': {'name': 'tracker', 'version': '1.3.1'},
       'instructions':
           'Controls the Tracker time tracker: start, pause, resume and stop '
               'the timer, manage projects, read history and drive the pomodoro.',

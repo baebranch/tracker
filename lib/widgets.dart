@@ -147,6 +147,7 @@ class _DraftDescriptionFieldState extends State<DraftDescriptionField> {
   void dispose() {
     widget.state.removeListener(_sync);
     _controller.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -162,39 +163,103 @@ class _DraftDescriptionFieldState extends State<DraftDescriptionField> {
     }
   }
 
-  // ---- Recent description/project pairs ----------------------------------
+  // ---- Recent pairs and search -------------------------------------------
   //
-  // Up/Down opens a list of recently used pairs; Up/Down moves the highlight,
-  // Enter picks the highlighted pair, Escape closes the list.
+  // With an empty field, Up/Down opens the most recent description/project
+  // pairs. Typing opens a search over the last [_searchWindow] entries that
+  // matches the description and the project name. In the list, Up/Down moves
+  // the highlight, Enter picks the highlighted pair (with nothing highlighted
+  // Enter works as before), Escape closes the list.
 
   static const _maxRecents = 8;
+  static const _searchWindow = 100;
+  static const _rowHeight = 40.0;
+  static const _maxVisibleRows = 8;
 
   final _portal = OverlayPortalController();
   final _link = LayerLink();
+  final _scroll = ScrollController();
   List<_RecentPair> _recents = const [];
   int _highlight = -1;
   double _width = 300;
 
-  /// Distinct pairs, newest first, narrowed by the text typed so far.
-  List<_RecentPair> _recentPairs() {
-    final query = _controller.text.trim().toLowerCase();
+  bool get _searching => _controller.text.trim().isNotEmpty;
+
+  /// Distinct pairs, newest first. Without a query: the [_maxRecents] most
+  /// recent. With a query: every pair in the last [_searchWindow] entries
+  /// whose description or project name contains all the typed words.
+  List<_RecentPair> _pairs() {
+    final words = _controller.text
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+    final searching = words.isNotEmpty;
+    final source = searching
+        ? widget.state.entries.take(_searchWindow)
+        : widget.state.entries;
     final seen = <String>{};
     final out = <_RecentPair>[];
-    for (final e in widget.state.entries) {
+    for (final e in source) {
       final desc = e.description.trim();
       if (desc.isEmpty) continue;
-      if (query.isNotEmpty && !desc.toLowerCase().contains(query)) continue;
+      if (searching) {
+        final project = widget.state.projectById(e.projectId)?.name ?? '';
+        final hay = '${desc.toLowerCase()} ${project.toLowerCase()}';
+        if (!words.every(hay.contains)) continue;
+      }
       if (!seen.add('${e.projectId}\u0000$desc')) continue;
       out.add(_RecentPair(desc, e.projectId));
-      if (out.length >= _maxRecents) break;
+      if (!searching && out.length >= _maxRecents) break;
     }
     return out;
+  }
+
+  void _measureWidth() {
+    final box = context.findRenderObject();
+    if (box is RenderBox && box.hasSize) _width = box.size.width;
+  }
+
+  /// Opens (or refreshes) the list. Closes it when nothing matches.
+  void _openList({required int highlight}) {
+    final pairs = _pairs();
+    if (pairs.isEmpty) {
+      setState(_closeRecents);
+      return;
+    }
+    _measureWidth();
+    setState(() {
+      _recents = pairs;
+      _highlight = highlight < 0 ? -1 : highlight.clamp(0, pairs.length - 1);
+    });
+    if (!_portal.isShowing) _portal.show();
+    _revealHighlight();
   }
 
   void _closeRecents() {
     if (!_portal.isShowing) return;
     _portal.hide();
     _highlight = -1;
+  }
+
+  /// Scrolls the list so the highlighted row is visible.
+  void _revealHighlight() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scroll.hasClients) return;
+      if (_highlight < 0) {
+        _scroll.jumpTo(0);
+        return;
+      }
+      final top = _highlight * _rowHeight;
+      final bottom = top + _rowHeight;
+      final view = _scroll.position.viewportDimension;
+      final offset = _scroll.offset;
+      if (top < offset) {
+        _scroll.jumpTo(top);
+      } else if (bottom > offset + view) {
+        _scroll.jumpTo(bottom - view);
+      }
+    });
   }
 
   void _pick(_RecentPair pair) {
@@ -225,20 +290,18 @@ class _DraftDescriptionFieldState extends State<DraftDescriptionField> {
         key == LogicalKeyboardKey.arrowUp) {
       final down = key == LogicalKeyboardKey.arrowDown;
       if (!open) {
-        final recents = _recentPairs();
-        if (recents.isEmpty) return KeyEventResult.ignored;
-        final box = context.findRenderObject();
-        if (box is RenderBox && box.hasSize) _width = box.size.width;
-        setState(() {
-          _recents = recents;
-          _highlight = down ? 0 : recents.length - 1;
-        });
-        _portal.show();
+        if (_pairs().isEmpty) return KeyEventResult.ignored;
+        _openList(highlight: down ? 0 : 1 << 30);
       } else {
+        final n = _recents.length;
         setState(() {
-          final n = _recents.length;
-          _highlight = (_highlight + (down ? 1 : -1) + n) % n;
+          if (_highlight < 0) {
+            _highlight = down ? 0 : n - 1;
+          } else {
+            _highlight = (_highlight + (down ? 1 : -1) + n) % n;
+          }
         });
+        _revealHighlight();
       }
       return KeyEventResult.handled;
     }
@@ -259,6 +322,11 @@ class _DraftDescriptionFieldState extends State<DraftDescriptionField> {
 
   Widget _buildRecents(BuildContext context) {
     final theme = Theme.of(context);
+    final header = _searching
+        ? '${_recents.length} '
+              '${_recents.length == 1 ? 'match' : 'matches'} in the last '
+              '$_searchWindow entries'
+        : 'Recent';
     return CompositedTransformFollower(
       link: _link,
       showWhenUnlinked: false,
@@ -267,19 +335,44 @@ class _DraftDescriptionFieldState extends State<DraftDescriptionField> {
       offset: const Offset(0, 4),
       child: Align(
         alignment: Alignment.topLeft,
-        child: SizedBox(
-          width: _width,
-          child: Material(
-            color: kSurface,
-            elevation: 6,
-            borderRadius: BorderRadius.circular(8),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var i = 0; i < _recents.length; i++)
-                  _buildRecentRow(theme, i),
-              ],
+        // Clicks in the list count as inside the text field, so it keeps
+        // focus and the list isn't closed before the click lands.
+        child: TextFieldTapRegion(
+          child: SizedBox(
+            width: _width,
+            child: Material(
+              color: kSurface,
+              elevation: 6,
+              borderRadius: BorderRadius.circular(8),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                    child: Text(
+                      header,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: const Color(0xFF9E9E9E),
+                      ),
+                    ),
+                  ),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxHeight: _rowHeight * _maxVisibleRows,
+                    ),
+                    child: ListView.builder(
+                      controller: _scroll,
+                      shrinkWrap: true,
+                      padding: EdgeInsets.zero,
+                      itemExtent: _rowHeight,
+                      itemCount: _recents.length,
+                      itemBuilder: (_, i) => _buildRecentRow(theme, i),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -297,7 +390,7 @@ class _DraftDescriptionFieldState extends State<DraftDescriptionField> {
         color: i == _highlight
             ? theme.colorScheme.primary.withValues(alpha: 0.18)
             : null,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         child: Row(
           children: [
             Expanded(
@@ -349,11 +442,17 @@ class _DraftDescriptionFieldState extends State<DraftDescriptionField> {
             decoration: const InputDecoration(hintText: 'Activity description'),
             onChanged: (t) {
               widget.state.setDraft(description: t);
-              if (_portal.isShowing) setState(_closeRecents);
+              // Typing searches; clearing the field closes the list.
+              if (_searching) {
+                _openList(highlight: -1);
+              } else {
+                setState(_closeRecents);
+              }
             },
             onSubmitted: (_) {
-              // The list swallows Enter while an option is highlighted.
-              if (_portal.isShowing) return;
+              // Enter on a highlighted row is handled in _onKey and never
+              // gets here. Without a highlight it submits the typed text.
+              setState(_closeRecents);
               widget.onSubmitted?.call();
             },
           ),

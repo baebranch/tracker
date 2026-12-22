@@ -8,7 +8,7 @@ not counted.
 
 - Track activities, optionally linked to projects. Type a description and press Start.
 - Press Up/Down in the description field to pick a recent description/project
-  pair. Enter on an option starts it.
+  pair, or type to search the last 100 entries. Enter on an option starts it.
 - Pause and resume without losing or inflating time.
 - History grouped by day with daily totals.
 - Projects with colors, archiving and totals.

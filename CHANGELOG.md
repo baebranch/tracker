@@ -4,6 +4,20 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.3.2] - 2026-12-21
+
+### Added
+- Typing in the description field searches the last 100 entries by
+  description and project name (every typed word must match, in any order)
+  and lists the matching description/project pairs in a scrollable list,
+  newest first, with the number of matches at the top.
+- Enter with nothing highlighted in the list submits the typed text as
+  before. Up/Down highlights a match, and Enter or a click picks it.
+
+### Fixed
+- Clicking an option in the recent list could close the list before the
+  click registered.
+
 ## [1.3.1] - 2026-12-21
 
 ### Added

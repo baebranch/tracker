@@ -53,6 +53,14 @@ If the build fails with `LNK1168` the app is still running. Quit it with the
 power button at the bottom of the sidebar (closing the window only hides it to
 the tray). If it fails with `C1041` a second build is running at the same time.
 
+### Releases
+
+Every push to `main` runs `.github/workflows/release.yml`. When the version in
+`pubspec.yaml` has no GitHub release yet, it builds the app and publishes a
+release tagged `v<version>` with the zipped `Release` folder. The release notes
+are that version's section of `CHANGELOG.md`. Pushes that don't bump the
+version are skipped.
+
 ### Taskbar icon shows the old icon
 
 Windows ties the taskbar icon to the Start Menu shortcut the app creates for

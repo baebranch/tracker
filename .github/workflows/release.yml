@@ -1,0 +1,116 @@
+# Builds the Windows app and publishes a GitHub release for every push (or
+# merged pull request) to main.
+#
+# The release tag is "v" + the version in pubspec.yaml (without the +build
+# number). If a release with that tag already exists, the run does nothing,
+# so pushes that don't bump the version are skipped. The release notes are
+# the matching section of CHANGELOG.md.
+
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Read version
+        id: version
+        shell: pwsh
+        run: |
+          $m = Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9]+\.[0-9]+\.[0-9]+)' |
+            Select-Object -First 1
+          if (-not $m) { throw 'No version found in pubspec.yaml' }
+          $version = $m.Matches[0].Groups[1].Value
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=v$version" >> $env:GITHUB_OUTPUT
+          Write-Host "Version $version"
+
+      - name: Check for an existing release
+        id: check
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          gh release view $env:TAG *> $null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release $env:TAG already exists, skipping."
+            "exists=true" >> $env:GITHUB_OUTPUT
+          } else {
+            "exists=false" >> $env:GITHUB_OUTPUT
+          }
+          exit 0
+
+      - name: Set up Flutter
+        if: steps.check.outputs.exists == 'false'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.2
+          cache: true
+
+      - name: Analyze
+        if: steps.check.outputs.exists == 'false'
+        run: flutter analyze --no-fatal-infos
+
+      - name: Build Windows release
+        if: steps.check.outputs.exists == 'false'
+        run: flutter build windows --release
+
+      - name: Package
+        if: steps.check.outputs.exists == 'false'
+        id: package
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $zip = "tracker-$env:VERSION-windows-x64.zip"
+          Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath $zip
+          "zip=$zip" >> $env:GITHUB_OUTPUT
+
+      - name: Extract release notes from CHANGELOG.md
+        if: steps.check.outputs.exists == 'false'
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $notes = @()
+          $inSection = $false
+          foreach ($line in Get-Content CHANGELOG.md) {
+            if ($line -match '^## \[') {
+              if ($inSection) { break }
+              $inSection = $line -match ('^## \[' + [regex]::Escape($env:VERSION) + '\]')
+              continue
+            }
+            if ($inSection) { $notes += $line }
+          }
+          $text = ($notes -join "`n").Trim()
+          if (-not $text) { $text = "Tracker $env:VERSION" }
+          Set-Content -Path release_notes.md -Value $text -Encoding utf8
+
+      - name: Create GitHub release
+        if: steps.check.outputs.exists == 'false'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+          ZIP: ${{ steps.package.outputs.zip }}
+        run: |
+          gh release create $env:TAG $env:ZIP `
+            --target $env:GITHUB_SHA `
+            --title "Tracker $env:VERSION" `
+            --notes-file release_notes.md
